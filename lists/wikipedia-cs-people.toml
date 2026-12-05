@@ -1,0 +1,9 @@
+# Wikipedia's computer scientists: each person in the list, in the list's order.
+# Build the list:   python site_pdf.py make-list lists/wikipedia-cs-people.toml
+# Capture and print: python site_pdf.py lists/wikipedia-cs-people.txt
+output = "lists/wikipedia-cs-people.txt"
+
+[[source]]
+page = "https://en.wikipedia.org/wiki/List_of_computer_scientists"
+take = "items"       # the first link of each list entry: the person, not the topics after the name
+group = "Computer scientists"

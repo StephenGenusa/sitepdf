@@ -1,0 +1,13 @@
+# Hugging Face community blog: every article linked from the listing pages, newest first.
+# Build the list:   python site_pdf.py make-list lists/hf-community-blog.toml --delay 5
+# Capture and print: python site_pdf.py lists/hf-community-blog.txt --delay 5 --max-pages 6000
+# The last listing page number grows as articles are added; raise it when it does.
+output = "lists/hf-community-blog.txt"
+
+[[source]]
+page = "https://huggingface.co/blog/community?sort=recent&p={n}"
+pages = [0, 206]
+take = "all"
+group = "Community blog"
+include_page = false
+match = "/blog/[^/?]+/[^/?]+$"   # /blog/<author>/<article>

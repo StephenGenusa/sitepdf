@@ -1,0 +1,34 @@
+# Wikipedia's computer science topics: the outline's sections, then the glossary's terms.
+# Build the list:   python site_pdf.py make-list lists/wikipedia-cs.toml
+# Capture and print: python site_pdf.py lists/wikipedia-cs.txt
+output = "lists/wikipedia-cs.txt"
+
+[[source]]
+page = "https://en.wikipedia.org/wiki/Outline_of_computer_science"
+take = "body"
+group = "sections"
+
+[[source]]
+page = "https://en.wikipedia.org/wiki/Glossary_of_computer_science"
+take = "terms"
+group = "Glossary"
+
+# Basic topics the outline and glossary terms miss, e.g. Data compression: pages
+# linked from at least 3 of these overview pages.
+[pool]
+group = "More topics"
+min_pages = 3
+pages = [
+    "https://en.wikipedia.org/wiki/Computer_science",
+    { page = "https://en.wikipedia.org/wiki/Template:Computer_science", take = "all" },
+    "https://en.wikipedia.org/wiki/Outline_of_software",
+    "https://en.wikipedia.org/wiki/Outline_of_software_engineering",
+    "https://en.wikipedia.org/wiki/Outline_of_computer_programming",
+    "https://en.wikipedia.org/wiki/Outline_of_computers",
+    "https://en.wikipedia.org/wiki/Outline_of_information_technology",
+    "https://en.wikipedia.org/wiki/Index_of_computing_articles",
+    "https://en.wikipedia.org/wiki/Glossary_of_computer_science",
+    "https://en.wikipedia.org/wiki/Glossary_of_computer_hardware_terms",
+    "https://en.wikipedia.org/wiki/Glossary_of_artificial_intelligence",
+    "https://en.wikipedia.org/wiki/Outline_of_algorithms",
+]

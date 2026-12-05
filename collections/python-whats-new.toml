@@ -1,0 +1,32 @@
+# "What's New" for every Python 3 version, newest first.
+# Each page is read from the version's stable address, e.g.
+# https://docs.python.org/3.15/whatsnew/3.15.html, which always serves the
+# newest release of that version. The address never changes, so each version
+# keeps one archive and a new release is stored as a new version of the page.
+# Do not use the /release/3.15.2/ addresses: they change with every release
+# and an archive holds one address.
+# Run: python site_pdf.py collect collections/python-whats-new.toml
+# The version list is read from python.org each run, so new versions appear
+# without editing this file.
+
+title = "What's New in Python 3"
+output = "python-whats-new.pdf"
+
+[[section]]
+title = "What's New in Python 3"
+
+  # The version in development is not on python.org's versions page, so it is
+  # listed here and printed first. When 3.16 is released the page lists it:
+  # change this entry to 3.17 then.
+  [[section.source]]
+  title = "What's New in Python 3.16 (in development)"
+  url = "https://docs.python.org/3.16/whatsnew/3.16.html"
+  scope = "/3.16/whatsnew/3.16.html"
+
+  [section.sources_from]
+  page = "https://www.python.org/doc/versions/"
+  link = '^https://docs\.python\.org/release/(?P<minor>3\.\d+)(\.\d+)?/$'
+  url = "https://docs.python.org/{minor}/whatsnew/{minor}.html"
+  title = "What's New in Python {minor}"
+  one_per = "minor"
+  order = "newest"

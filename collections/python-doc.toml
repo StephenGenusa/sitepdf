@@ -1,0 +1,73 @@
+# The Beginner, Moderate, Advanced and General areas of https://www.python.org/doc/
+# Run: python site_pdf.py collect collections/python-doc.toml
+# The In-development Docs link is left out (it is the Python manual again), and
+# pyvideo.org is captured on its own because it has about 38,000 pages.
+#
+# wiki.python.org is a static archive: a sub-page of X is X(2f)Name.html, not
+# a folder, so each wiki source uses scope /moin/ plus an include pattern for
+# the page and its sub-pages. Translations and attachment links are left out.
+
+title = "Python Documentation (python.org/doc)"
+output = "python.org-doc.pdf"
+
+[[section]]
+title = "Beginner"
+
+  [[section.source]]
+  title = "Beginner's Guide"
+  url = "https://wiki.python.org/moin/BeginnersGuide"
+  scope = "/moin/"
+  include = ['^https://wiki\.python\.org/moin/BeginnersGuide((\(2f\)[^?]*)?\.html)?$']
+  exclude = ['Chinese']
+  hide_css = 'body > div:not(#page) { display: none !important; }'
+
+  [[section.source]]
+  title = "Python FAQs"
+  url = "https://docs.python.org/3/faq/"
+  scope = "/3/faq/"
+
+[[section]]
+title = "Moderate"
+
+  [[section.source]]
+  title = "Python Periodicals"
+  url = "https://wiki.python.org/moin/PythonPeriodicals"
+  scope = "/moin/"
+  include = ['^https://wiki\.python\.org/moin/PythonPeriodicals((\(2f\)[^?]*)?\.html)?$']
+  hide_css = 'body > div:not(#page) { display: none !important; }'
+
+  [[section.source]]
+  title = "Python Books"
+  url = "https://wiki.python.org/moin/PythonBooks"
+  scope = "/moin/"
+  include = ['^https://wiki\.python\.org/moin/PythonBooks((\(2f\)[^?]*)?\.html)?$']
+  hide_css = 'body > div:not(#page) { display: none !important; }'
+
+[[section]]
+title = "Advanced"
+
+  [[section.source]]
+  title = "Python Packaging User Guide"
+  url = "https://packaging.python.org/en/latest/"
+  scope = "/en/latest/"
+
+  [[section.source]]
+  title = "Guido's Essays"
+  url = "https://www.python.org/doc/essays/"
+  scope = "/doc/essays/"
+  # python.org's print styles add each link's address after it
+  hide_css = '.breadcrumbs, .main-footer { display: none !important; } a[href]:after, a[href]::after { content: none !important; }'
+
+[[section]]
+title = "General"
+
+  [[section.source]]
+  title = "PEP Index"
+  url = "https://peps.python.org/"
+  scope = "/"
+  hide_css = 'a[href]:after, a[href]::after { content: none !important; }'
+
+  [[section.source]]
+  title = "Developer's Guide"
+  url = "https://devguide.python.org/"
+  scope = "/"
