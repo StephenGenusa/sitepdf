@@ -7,9 +7,10 @@ from sitepdf.replay import ReplayHandler, match_file
 
 
 class FakeRequest:
-    def __init__(self, url, main=False):
+    def __init__(self, url, main=False, resource_type=""):
         self.url = url
         self.main = main
+        self.resource_type = resource_type
 
 
 class FakeRoute:
@@ -230,3 +231,21 @@ def test_an_imported_page_that_another_page_embeds_is_served_to_it(archive):
     ReplayHandler(archive, version, lambda request: False).handle(
         route, FakeRequest("https://e.com/demo/frame.html"))
     assert route.fulfilled["status"] == 404
+
+
+def test_replay_handler_sets_cors_header_for_images_only(archive):
+    img = RecordedFile("https://e.com/pic.png", 200,
+                       {"content-type": "image/png",
+                        "Access-Control-Allow-Origin": "https://other.example"},
+                       b"\x89PNG")
+    version = capture(archive, [css("https://e.com/s.css"), img])
+    handler = ReplayHandler(archive, version, lambda r: r.main)
+
+    pic_route = FakeRoute()
+    handler.handle(pic_route, FakeRequest("https://e.com/pic.png", resource_type="image"))
+    assert pic_route.fulfilled["headers"]["access-control-allow-origin"] == "*"
+    assert "Access-Control-Allow-Origin" not in pic_route.fulfilled["headers"]
+
+    css_route = FakeRoute()
+    handler.handle(css_route, FakeRequest("https://e.com/s.css", resource_type="stylesheet"))
+    assert "access-control-allow-origin" not in css_route.fulfilled["headers"]

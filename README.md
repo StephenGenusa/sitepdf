@@ -65,7 +65,7 @@ flowchart LR
 - **Archive first, print second.** Pages and their files go into SQLite. Printing is fully offline.
 - **Incremental.** Later runs store a new version only when a page's content changed.
 - **History.** Print the site as it was on a date, or only what changed since one.
-- **Site-aware profiles** for Docusaurus, GitBook, MediaWiki, Mintlify, MkDocs, Quarto, Sphinx and Writerside, plus a generic fallback.
+- **Site-aware profiles** for Docusaurus, GitBook, MediaWiki, Mintlify, MkDocs (and Zensical), Quarto, Sphinx and Writerside, plus a generic fallback.
 - **Clean pages.** Cookie notices are dismissed, long code lines wrap, and lazy images are loaded.
 - **Beyond one site:** ordered URL lists, list building from link pages, and multi-source collections.
 - **WARC and WACZ in and out.** Export an archive as a WACZ file that web archive tools replay, and print WACZ and WARC files that other tools made.
@@ -295,8 +295,9 @@ python site_pdf.py render URL --consent hide
 ```
 
 - `--consent reject` (default) presses *reject*, else *OK*, else *accept*. Also: `accept`, `hide` (no clicks) and `off`.
+- `--max-image-width PIXELS` (default 2000; 0 turns scaling off) shrinks wide images as JPEG when printing so image-heavy pages still print; the archive keeps originals.
 - `--workers N` sets how many pages print at once (default 4).
-- Page PDFs are cached. Changing zoom, margin, CSS or consent mode prints them again, and `--force` always does.
+- Page PDFs are cached. Changing zoom, margin, CSS, consent mode or image width prints them again, and `--force` always does.
 - `--verbose` lists files missing from the archive and links to site pages that are not in the PDF.
 
 ### History: as-of, since and deleted pages
@@ -380,6 +381,7 @@ An optional `[pool]` section adds pages linked from at least `min_pages` of a se
 
 ```bash
 python site_pdf.py make-list lists/my-topics.toml
+python site_pdf.py make-list lists/my-topics.toml --new   # prepend only new links, stopping at the first unchanged source page
 python site_pdf.py lists/my-topics.txt
 ```
 
@@ -638,6 +640,7 @@ Run `python site_pdf.py --help` for the full text.
 | `--margin LEN` | `0.5in` | Page margin |
 | `--hide-css CSS` | none | Extra print CSS |
 | `--consent MODE` | `reject` | Cookie notice handling |
+| `--max-image-width PIXELS` | `2000` | Downscale wide images when printing (`0` = off) |
 | `--workers N` | 4 | Parallel printing |
 | `--split MODE` | none | `year` or `half-year` |
 | `--volume-size MB` | none | Linked volumes plus an index |
@@ -698,7 +701,7 @@ flowchart LR
     PUB --> ARC
     PUB --> W[workers] --> REP[replay]
     REP --> ARC
-    REP --> CON[consent] & LAY[layout]
+    REP --> CON[consent] & LAY[layout] & IMG[images]
     CAP --> PRO[profiles]
 ```
 

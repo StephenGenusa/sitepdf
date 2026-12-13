@@ -29,6 +29,25 @@ def _score(box, base_url: str, host: str) -> int:
     return len(urls)
 
 
+def _own_text(li, sub) -> str:
+    """The item's words outside its nested list, e.g. a button that opens a section."""
+    text = " ".join(t.strip() for t in li.find_all(string=True)
+                    if t.strip() and (sub is None or sub not in t.parents))
+    return text if len(text) <= MAX_TITLE else ""
+
+
+def _label(ul, box) -> str:
+    """The heading of one list in a nav that has several: the element the list
+    names with aria-labelledby, else the text just before the list."""
+    ref = ul.get("aria-labelledby")
+    named = box.find(id=ref) if ref else None
+    before = named if named is not None else ul.find_previous_sibling()
+    if before is None or before.find(["a", "ul"]) is not None:
+        return ""
+    text = before.get_text(" ", strip=True)
+    return text if len(text) <= MAX_TITLE else ""
+
+
 def _items(ul, base_url: str, host: str) -> list[NavNode]:
     nodes = []
     for li in ul.find_all("li", recursive=False):
@@ -39,7 +58,7 @@ def _items(ul, base_url: str, host: str) -> list[NavNode]:
         children = _items(sub, base_url, host) if sub is not None else []
         if url is None and not children:
             continue  # an anchor on this page or a link to another site
-        title = link.get_text(" ", strip=True) if link is not None else ""
+        title = link.get_text(" ", strip=True) if link is not None else _own_text(li, sub)
         if title:
             nodes.append(NavNode(title=title, url=url, children=children))
     return nodes
@@ -56,9 +75,17 @@ def parse_sidebar(html: str, base_url: str) -> list[NavNode]:
             best, best_score = box, score
     if best is None or best_score < MIN_LINKS:
         return []
-    root = best.find("ul")
-    if root is not None:
-        return _items(root, base_url, host)
+    lists = [ul for ul in best.find_all("ul") if ul.find_parent("ul") is None]
+    if lists:
+        nodes = []
+        for ul in lists:
+            items = _items(ul, base_url, host)
+            label = _label(ul, best) if len(lists) > 1 else ""
+            if label and items:
+                nodes.append(NavNode(title=label, url=None, children=items))
+            else:
+                nodes.extend(items)
+        return nodes
     nodes, seen = [], set()
     for a in best.find_all("a", href=True):
         url = _page_url(a, base_url, host)

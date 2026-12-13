@@ -70,12 +70,21 @@ def default_scope_prefix(url: str) -> str:
     return path
 
 
+def looks_like_a_file(path: str) -> bool:
+    """Whether an address ends like a file that is not a page, e.g. .png or .md."""
+    return any(path.lower().endswith(ext) for ext in NON_HTML_EXTENSIONS)
+
+
 @dataclass(frozen=True)
 class Scope:
     host: str
     prefix: str = "/"
     includes: tuple[str, ...] = ()
     excludes: tuple[str, ...] = ()
+    # addresses that are pages even though they end like a file, because a
+    # page list names them or the archive holds them: GitHub shows
+    # docs/build.md as a page, and Wikipedia has an article called Node.js
+    pages: frozenset[str] = frozenset()
 
     def allows(self, url: str) -> bool:
         parts = urlsplit(url)
@@ -89,7 +98,7 @@ class Scope:
         if not (path.rstrip("/") + "/").startswith(self.prefix):
             return False
         lower = path.lower()
-        if any(lower.endswith(ext) for ext in NON_HTML_EXTENSIONS):
+        if url not in self.pages and looks_like_a_file(lower):
             return False
         if self.includes and not any(re.search(p, url) for p in self.includes):
             return False

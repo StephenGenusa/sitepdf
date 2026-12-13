@@ -30,7 +30,8 @@ def detect_profile(html: str) -> Profile:
     meta = soup.find("meta", attrs={"name": "generator"})
     generator = (meta.get("content") or "").lower() if meta else ""
     for profile in PROFILES.values():
-        if profile.generator_prefix and generator.startswith(profile.generator_prefix):
+        prefixes = (profile.generator_prefix, *profile.other_generators)
+        if any(prefix and generator.startswith(prefix) for prefix in prefixes):
             return profile
     for profile in PROFILES.values():
         if any(marker in html for marker in profile.markers):

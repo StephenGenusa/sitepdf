@@ -20,6 +20,11 @@ def test_detected_from_generator():
     assert PROFILES["mkdocs"] is MKDOCS
 
 
+def test_zensical_is_detected_as_mkdocs():
+    page = '<html><head><meta name="generator" content="Zensical 0.1.0"></head></html>'
+    assert detect_profile(page) is MKDOCS
+
+
 def test_top_level_items_skip_the_page_table_of_contents():
     nodes = tree()
     assert [n.title for n in nodes] == ["Introduction", "Getting started", "GitHub"]

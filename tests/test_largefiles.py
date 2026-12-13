@@ -42,6 +42,7 @@ def test_answer_redirects_a_large_body_and_fulfills_a_small_one(large):
     answer(route, large, status=200, headers={"content-type": "image/gif"}, body=b"0123456789")
     assert route.fulfilled["status"] == 302
     assert large.is_ours(route.fulfilled["headers"]["location"])
+    assert route.fulfilled["headers"]["access-control-allow-origin"] == "*"
     route = Route()
     answer(route, large, status=200, headers={}, body=b"123")
     assert route.fulfilled == {"status": 200, "headers": {}, "body": b"123"}

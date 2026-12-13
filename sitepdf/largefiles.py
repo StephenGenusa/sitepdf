@@ -77,4 +77,6 @@ def answer(route, large: LargeFiles | None, *, status: int, headers: dict, body:
     if address is None:
         route.fulfill(status=status, headers=headers, body=body)
     else:
-        route.fulfill(status=302, headers={"location": address})
+        # the page may read the file on the local server, so it may follow this too
+        route.fulfill(status=302, headers={"location": address,
+                                           "access-control-allow-origin": "*"})

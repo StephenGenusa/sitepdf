@@ -61,6 +61,40 @@ def test_generic_profile_reads_the_nav_with_the_most_short_page_links():
         ("add", "https://python-poetry.org/docs/cli/add/")]
 
 
+def test_generic_sidebar_reads_non_link_sections_and_multiple_lists():
+    html = """<html><body><nav>
+      <h3 id="grp-start">Getting started</h3>
+      <ul aria-labelledby="grp-start">
+        <li><a href="/docs/install">Install</a></li>
+        <li><a href="/docs/quick">Quickstart</a></li>
+      </ul>
+      <div class="heading">Guides</div>
+      <ul>
+        <li>
+          <button>Tutorials</button>
+          <ul>
+            <li><a href="/docs/t1">First</a></li>
+            <li><a href="/docs/t2">Second</a></li>
+          </ul>
+        </li>
+        <li><a href="/docs/faq">FAQ</a></li>
+      </ul>
+    </nav></body></html>"""
+    nodes = GENERIC.parse_sidebar(html, "https://e.com/docs/")
+    assert [n.title for n in nodes] == ["Getting started", "Guides"]
+    assert all(n.url is None for n in nodes)
+    assert [(c.title, c.url) for c in nodes[0].children] == [
+        ("Install", "https://e.com/docs/install"),
+        ("Quickstart", "https://e.com/docs/quick"),
+    ]
+    assert [c.title for c in nodes[1].children] == ["Tutorials", "FAQ"]
+    assert nodes[1].children[0].url is None
+    assert [(c.title, c.url) for c in nodes[1].children[0].children] == [
+        ("First", "https://e.com/docs/t1"),
+        ("Second", "https://e.com/docs/t2"),
+    ]
+
+
 def test_quarto_profile_settings():
     assert QUARTO.content_selector == "main"
     assert "#quarto-announcement" in QUARTO.hide_css

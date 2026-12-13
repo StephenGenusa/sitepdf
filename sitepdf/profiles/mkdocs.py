@@ -1,4 +1,4 @@
-"""MkDocs sites with the Material theme, e.g., docs.astral.sh/uv."""
+"""MkDocs sites with the Material theme, e.g., docs.astral.sh/uv, and Zensical sites."""
 from bs4 import BeautifulSoup
 
 from sitepdf.profiles.base import Profile, no_excludes
@@ -61,4 +61,5 @@ MKDOCS = Profile(
     expand_js=None,  # Material keeps the whole navigation in the HTML
     parse_sidebar=parse_sidebar,
     default_excludes=no_excludes,
+    other_generators=("zensical",),  # the successor of Material, same markup
 )

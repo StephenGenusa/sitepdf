@@ -31,7 +31,7 @@ from sitepdf.render import pause_between
 from sitepdf.sync import SyncSettings, note_redirect, run_sync
 from sitepdf.urllist import list_outline, read_url_list
 from sitepdf.warcread import ListedPage
-from sitepdf.urls import (Scope, bare_host, default_scope_prefix,
+from sitepdf.urls import (Scope, bare_host, default_scope_prefix, looks_like_a_file,
                           normalize_scope_prefix, normalize_url, try_normalize)
 
 COMMANDS = ("sync", "render", "purge", "export", "import")
@@ -211,6 +211,12 @@ def parse_args(argv=None) -> argparse.Namespace:
                         help="cookie notices when printing: reject (press reject, "
                              "else OK, else accept), accept, hide (no clicks), or "
                              "off (default reject)")
+    parser.add_argument("--max-image-width", type=int, default=2000, metavar="PIXELS",
+                        help="render: print pictures wider than this many pixels at "
+                             "this width, as JPEG, so a page with many large pictures "
+                             "still prints; 0 prints them as they are. The archive "
+                             "keeps the originals. Pages printed before are reused; "
+                             "--force prints them again (default 2000)")
     parser.add_argument("--dry-run", action="store_true",
                         help="purge: list the pages that would be deleted, delete nothing")
     parser.add_argument("--verbose", action="store_true",
@@ -601,8 +607,11 @@ def resolve_site(args, start: Fetched) -> Site:
               else _default_prefix(start))
     excludes = tuple(args.exclude) + tuple(
         profile.default_excludes(start.url, start.text, prefix))
+    # a page the list names is a page, even when its address ends like a file
+    listed = frozenset(filter(None, (try_normalize(row[0])
+                                     for row in getattr(args, "url_list", None) or [])))
     scope = Scope(host=urlsplit(start.url).netloc, prefix=prefix,
-                  includes=tuple(args.include), excludes=excludes)
+                  includes=tuple(args.include), excludes=excludes, pages=listed)
     return Site(start_url=normalize_url(start.url), profile=profile, scope=scope)
 
 
@@ -854,8 +863,11 @@ def site_scope(archive, row, profile) -> Scope:
     html = archive.version_html(newest) if newest is not None else ""
     excludes = list(row.excludes) + profile.default_excludes(row.start_url, html,
                                                              row.scope_prefix)
+    # a page the archive holds is a page, even when its address ends like a file
+    stored = frozenset(p.url for p in archive.pages_with_status("current", "unlisted", "deleted")
+                       if looks_like_a_file(urlsplit(p.url).path))
     return Scope(host=row.host, prefix=row.scope_prefix, includes=tuple(row.includes),
-                 excludes=tuple(excludes))
+                 excludes=tuple(excludes), pages=stored)
 
 
 def print_missing_links(missing: list[str], verbose: bool) -> None:
@@ -915,13 +927,15 @@ def do_render(args, archive, output: Path | None, work_dir: Path) -> int:
     site_css = args.hide_css or row.hide_css  # the command's CSS, else the saved one
     parts = (profile.hide_css, CONSENT_HIDE_CSS, CODE_WRAP_CSS, site_css)
     hide_css = "\n".join(c for c in parts if c)
-    key = settings_hash(args.zoom, args.margin, hide_css, args.consent)
+    key = settings_hash(args.zoom, args.margin, hide_css, args.consent,
+                        args.max_image_width)
     path = archive.file_path()
 
     def open_worker():
         return replay_worker(path, zoom=args.zoom, margin=args.margin,
                              hide_css=hide_css, consent=args.consent,
-                             content_selector=profile.content_selector)
+                             content_selector=profile.content_selector,
+                             max_image_width=args.max_image_width)
 
     run_id = archive.start_run("render")
     status = "failed"
@@ -1051,10 +1065,14 @@ def do_make_list(argv: list[str]) -> int:
     parser.add_argument("--plain-headers", action="store_true",
                         help="send the headers of a browser with a window, for "
                              "sites that refuse a headless one, e.g. Wikipedia")
+    parser.add_argument("--new", action="store_true",
+                        help="keep the list and add only the links it lacks, on top of "
+                             "their group; stop at the first source page with no new "
+                             "link. For sources that show the newest pages first")
     args = parser.parse_args(argv)
     try:
         report = listmaker.make_list(
-            Path(args.recipe),
+            Path(args.recipe), new_only=args.new,
             fetch=lambda urls: listmaker.fetch_pages(
                 urls, args.delay, args.jitter,
                 **({"plain_headers": True} if args.plain_headers else {})))
@@ -1065,6 +1083,12 @@ def do_make_list(argv: list[str]) -> int:
         print(f"  {count} pages from {page}")
     if report.pool:
         print(f"  {report.pool} more pages from the pool")
+    if args.new:
+        print(f"Added {report.added} new pages to {report.output} ({report.written} in all).")
+        if report.added:
+            print("Capture only those with:")
+            print(f"  python site_pdf.py {report.output} --first {report.added}")
+        return 0
     print(f"Wrote {report.output}: {report.written} pages. Check or edit it, then run:")
     print(f"  python site_pdf.py {report.output}")
     return 0

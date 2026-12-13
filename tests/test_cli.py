@@ -681,6 +681,59 @@ def test_make_list_waits_with_jitter_between_source_pages(tmp_path, monkeypatch)
     assert seen == {"delay": 5.0, "jitter": 0.2}
 
 
+def test_make_list_new_flag_prints_first_hint(tmp_path, monkeypatch, capsys):
+    import sitepdf.listmaker as listmaker
+    monkeypatch.chdir(tmp_path)
+    page = "https://e.com/blog"
+    html = ['<html><body><a href="/blog/a">A</a></body></html>']
+    monkeypatch.setattr(listmaker, "fetch_pages",
+                        lambda urls, delay=3.0, jitter=0.5: ((u, u, html[0]) for u in urls))
+    (tmp_path / "blog.toml").write_text(
+        f'[[source]]\npage = "{page}"\ngroup = "Blog"\ninclude_page = false\n',
+        encoding="utf-8")
+    assert main(["make-list", "blog.toml"]) == 0
+    capsys.readouterr()
+
+    html[0] = '<html><body><a href="/blog/b">B</a><a href="/blog/a">A</a></body></html>'
+    assert main(["make-list", "blog.toml", "--new"]) == 0
+    out = capsys.readouterr().out
+    assert "Added 1 new pages to blog.txt (2 in all)." in out
+    assert "python site_pdf.py blog.txt --first 1" in out
+
+    # second --new finds nothing and omits the --first hint
+    assert main(["make-list", "blog.toml", "--new"]) == 0
+    out = capsys.readouterr().out
+    assert "Added 0 new pages to blog.txt (2 in all)." in out
+    assert "--first" not in out
+
+
+def test_max_image_width_flag_and_file_like_listed_pages(tmp_path):
+    from site_pdf import apply_url_list, site_scope
+    from sitepdf.archive import SiteRow
+    from sitepdf.profiles import GENERIC
+
+    assert parse_args([URL]).max_image_width == 2000
+    assert parse_args(["render", URL, "--max-image-width", "0"]).max_image_width == 0
+    assert parse_args(["render", URL, "--max-image-width", "1200"]).max_image_width == 1200
+
+    md = "https://github.com/org/repo/blob/main/docs/build.md"
+    lst = tmp_path / "docs.txt"
+    lst.write_text(f"{md}\n", encoding="utf-8")
+    args = parse_args([str(lst)])
+    apply_url_list(args)
+    site = resolve_site(args, Fetched(md, 200, "text/html", "<html></html>"))
+    assert site.scope.allows(md)
+    assert not site.scope.allows("https://github.com/org/repo/blob/main/docs/other.md")
+
+    with open_archive(tmp_path / "a.sqlite") as archive:
+        row = SiteRow(md, "github.com", "/", [], [], "generic")
+        archive.save_site(row)
+        archive.ensure_page(md)
+        scope = site_scope(archive, row, GENERIC)
+        assert scope.allows(md)
+        assert not scope.allows("https://github.com/org/repo/blob/main/docs/other.md")
+
+
 def test_reload_refuses_a_bad_pattern(capsys):
     with pytest.raises(SystemExit):
         parse_args(["sync", "https://e.com/docs/", "--reload", "("])

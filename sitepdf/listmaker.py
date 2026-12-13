@@ -45,7 +45,7 @@ edit and then capture with: python site_pdf.py <output>.
 """
 import re
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -176,6 +176,7 @@ class Report:
     counts: list[tuple[str, int]] = field(default_factory=list)  # (source page, entries)
     pool: int = 0      # pages the pool added that the sources had not listed
     written: int = 0
+    added: int = 0     # new pages a --new run put on the list
 
 
 def _heading_text(heading) -> str:
@@ -235,11 +236,13 @@ def pick_links(html: str, page_url: str, *, take: str, group: str,
         if not href or href.startswith("#") or "new" in (a.get("class") or []):
             return None  # same page, or a red link to a page that does not exist
         url = try_normalize(urljoin(page_url, href))
-        if url is None or url == self_url or not scope.allows(url):
+        if url is None or url == self_url:
             return None
-        if wanted is not None and not wanted.search(url):
-            return None
-        return url
+        if wanted is None:
+            return url if scope.allows(url) else None
+        # an address the recipe's pattern names is a page, whatever it ends in
+        named = replace(scope, pages=frozenset((url,)))
+        return url if wanted.search(url) and named.allows(url) else None
 
     if take in ("terms", "items"):
         anchors = [tag.find("a", href=True)
@@ -316,10 +319,62 @@ def fetch_pages(urls: list[str], delay: float = 3.0, jitter: float = 0.5,
             browser.close()
 
 
-def make_list(recipe_path: Path, fetch=None) -> Report:
-    """Read the recipe, take links from each source page, and write the list."""
+def add_new(recipe: Recipe, fetch) -> Report:
+    """Add the links the list does not have yet, each on top of its group.
+
+    For a list whose sources show the newest pages first, e.g. a blog index:
+    source pages are loaded in order until one has no new link, so the older
+    index pages are not asked for. A recipe's pool is not read.
+    """
+    if not recipe.output.is_file():
+        raise ValueError(f"{recipe.output} is no list yet; run make-list without --new first")
+    lines = recipe.output.read_text(encoding="utf-8").splitlines()
+    known = {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+    report = Report(output=recipe.output, written=len(known))
+    new: dict[str, list[str]] = {}
+    pages = fetch(list(dict.fromkeys(s.page for s in recipe.sources)))
+    try:
+        for source, (_, final_url, html) in zip(recipe.sources, pages):
+            entries = pick_links(html, final_url, take=source.take, group=source.group,
+                                 match=source.match)
+            if source.include_page:
+                name = title_of(html, final_url) if source.group == "sections" else source.group
+                entries.insert(0, (name, try_normalize(final_url) or final_url))
+            fresh = [(name, url) for name, url in entries if url not in known]
+            report.counts.append((source.page, len(fresh)))
+            if not fresh:
+                break
+            for name, url in fresh:
+                known.add(url)
+                new.setdefault(name, []).append(url)
+    finally:
+        if hasattr(pages, "close"):
+            pages.close()  # closes the browser when the loop stopped early
+    report.added = sum(len(urls) for urls in new.values())
+    if not report.added:
+        return report
+    for name, urls in new.items():
+        if f"## {name}" in lines:
+            at = lines.index(f"## {name}") + 1
+            lines[at:at] = urls
+        else:
+            lines += ["", f"## {name}", *urls]
+    top = next((i for i, line in enumerate(lines) if not line.startswith("#")), len(lines))
+    lines.insert(top, f"# {report.added} new pages added by make-list --new on {date.today()}")
+    recipe.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    report.written = len(known)
+    return report
+
+
+def make_list(recipe_path: Path, fetch=None, new_only: bool = False) -> Report:
+    """Read the recipe, take links from each source page, and write the list.
+
+    new_only: keep the list and add only the links it lacks; see add_new.
+    """
     recipe = load_recipe(recipe_path)
     fetch = fetch or fetch_pages
+    if new_only:
+        return add_new(recipe, fetch)
     report = Report(output=recipe.output)
     pool_pages = recipe.pool.pages if recipe.pool else []
     wanted = list(dict.fromkeys(s.page for s in recipe.sources + pool_pages))

@@ -17,6 +17,8 @@ class Profile:
     default_excludes: Callable[[str, str, str], list[str]]   # (start_url, html, scope_prefix)
     # text that identifies the site's tool when there is no generator tag
     markers: tuple[str, ...] = ()
+    # other tools whose generator tag starts differently but write the same markup
+    other_generators: tuple[str, ...] = ()
 
 
 # cookie and consent notices from common providers; fixed in place, they would

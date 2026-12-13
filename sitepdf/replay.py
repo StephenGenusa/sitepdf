@@ -11,6 +11,7 @@ import pymupdf
 from sitepdf.archive import Archive, AssetVersionRow, VersionRow, open_reader
 from sitepdf.browser import SCROLL_JS, wait_for_quiet
 from sitepdf.consent import dismiss_consent
+from sitepdf.images import MAX_WIDTH, shrink_images
 from sitepdf.largefiles import PERMISSION, LargeFiles, answer
 from sitepdf.urls import try_normalize
 from sitepdf.layout import stack_tall_columns
@@ -118,7 +119,13 @@ class ReplayHandler:
                 self.misses.append(request.url)
                 route.fulfill(status=404, body=b"")
                 return
-            answer(route, self.large, status=row.status_code, headers=row.headers,
+            headers = row.headers
+            if getattr(request, "resource_type", "") == "image":
+                # let the page read the picture, so a wide one can be redrawn smaller
+                headers = {k: v for k, v in headers.items()
+                           if k.lower() != "access-control-allow-origin"}
+                headers["access-control-allow-origin"] = "*"
+            answer(route, self.large, status=row.status_code, headers=headers,
                    body=self.archive.get_blob(row.sha256))
         except Exception:
             # never leave the route unresolved; answer as a miss instead
@@ -135,6 +142,7 @@ class ReplayHandler:
 @contextmanager
 def replay_renderer(archive: Archive, *, zoom: float, margin: str, hide_css: str,
                     consent: str = "reject", content_selector: str = "",
+                    max_image_width: int = MAX_WIDTH,
                     idle_ms: int = 3000, settle_ms: int = 300):
     from playwright.sync_api import sync_playwright
 
@@ -186,6 +194,7 @@ def replay_renderer(archive: Archive, *, zoom: float, margin: str, hide_css: str
                         dismiss_consent(page, mode="hide")
                 if hide_css:
                     page.add_style_tag(content=hide_css)
+                shrink_images(page, max_image_width)
                 options = dict(scale=zoom, print_background=True,
                                margin={"top": margin, "right": margin,
                                        "bottom": margin, "left": margin})
@@ -217,7 +226,8 @@ def replay_renderer(archive: Archive, *, zoom: float, margin: str, hide_css: str
 
 @contextmanager
 def replay_worker(path, *, zoom: float, margin: str, hide_css: str,
-                  consent: str = "reject", content_selector: str = ""):
+                  consent: str = "reject", content_selector: str = "",
+                  max_image_width: int = MAX_WIDTH):
     """One printing thread's renderer, with its own archive connection and browser.
 
     Enter it on the thread that will use it: neither a sqlite3 connection nor
@@ -225,5 +235,6 @@ def replay_worker(path, *, zoom: float, margin: str, hide_css: str,
     """
     with open_reader(path) as reader, replay_renderer(
             reader, zoom=zoom, margin=margin, hide_css=hide_css,
-            consent=consent, content_selector=content_selector) as render:
+            consent=consent, content_selector=content_selector,
+            max_image_width=max_image_width) as render:
         yield render

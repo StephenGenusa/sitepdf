@@ -94,9 +94,17 @@ def worker_for(renderer):
 
 
 def test_settings_hash_changes_with_settings():
+    from sitepdf.images import MAX_WIDTH
     assert settings_hash(1.0, "0.5in", "") == settings_hash(1.0, "0.5in", "")
     assert settings_hash(1.0, "0.5in", "") != settings_hash(1.2, "0.5in", "")
     assert len(settings_hash(1.0, "0.5in", "x")) == 10
+    # the default image width cap reuses pages printed before scaling existed
+    assert settings_hash(1.0, "0.5in", "", max_image_width=MAX_WIDTH) == \
+        settings_hash(1.0, "0.5in", "")
+    assert settings_hash(1.0, "0.5in", "", max_image_width=0) != \
+        settings_hash(1.0, "0.5in", "")
+    assert settings_hash(1.0, "0.5in", "", max_image_width=1200) != \
+        settings_hash(1.0, "0.5in", "", max_image_width=0)
 
 
 def test_default_follows_the_newest_outline_and_skips_deleted_pages(archive):

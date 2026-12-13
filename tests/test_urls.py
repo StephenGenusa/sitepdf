@@ -111,3 +111,18 @@ def test_an_address_a_browser_would_read_differently_is_out_of_scope():
     assert not scope.allows("https://evil.example\\@e.com/docs/")   # a browser reads \ as /
     assert not scope.allows("https://user:secret@e.com/docs/")
     assert not scope.allows("https://user@e.com/docs/")
+
+
+def test_looks_like_a_file_and_scope_pages_override():
+    from sitepdf.urls import Scope, looks_like_a_file
+    assert looks_like_a_file("/docs/build.md")
+    assert looks_like_a_file("/wiki/Node.js")
+    assert looks_like_a_file("/img/LOGO.PNG")
+    assert not looks_like_a_file("/docs/intro")
+
+    md = "https://github.com/org/repo/blob/main/docs/build.md"
+    other_md = "https://github.com/org/repo/blob/main/docs/other.md"
+    scope = Scope("github.com", "/org/repo/", pages=frozenset((md,)))
+    assert scope.allows(md)
+    assert not scope.allows(other_md)
+    assert not scope.allows("https://evil.example\\@github.com/org/repo/blob/main/docs/build.md")

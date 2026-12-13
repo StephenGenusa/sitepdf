@@ -40,11 +40,21 @@ def prune_cache(work_dir: Path, keep: set[str]) -> int:
     return removed
 
 
-def settings_hash(zoom: float, margin: str, hide_css: str, consent: str = "off") -> str:
+def settings_hash(zoom: float, margin: str, hide_css: str, consent: str = "off",
+                  max_image_width: int | None = None) -> str:
+    """The key of a printed page's settings; a page printed with another key is printed again.
+
+    The usual picture width cap is left out of the key, so pages printed
+    before pictures were scaled are reused; --force prints them again.
+    """
     from sitepdf.consent import VERSION as CONSENT_VERSION
+    from sitepdf.images import MAX_WIDTH
     from sitepdf.layout import VERSION as LAYOUT_VERSION
     key = (f"{zoom}|{margin}|{hide_css}|{consent}:{CONSENT_VERSION}"
-           f"|layout:{LAYOUT_VERSION}").encode("utf-8")
+           f"|layout:{LAYOUT_VERSION}")
+    if max_image_width is not None and max_image_width != MAX_WIDTH:
+        key += f"|images:{max_image_width}"
+    key = key.encode("utf-8")
     return hashlib.sha256(key).hexdigest()[:10]
 
 

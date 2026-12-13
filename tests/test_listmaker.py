@@ -358,3 +358,80 @@ def test_items_takes_the_first_link_of_each_list_entry():
     # an entry whose own link is red gives nothing rather than its second link
     assert picked == [("Computer scientists", WIKI + "Hal_Abelson"),
                       ("Computer scientists", WIKI + "Frances_Allen")]
+
+
+def test_match_allows_file_like_urls_that_fit_the_pattern():
+    html = """<html><body>
+    <a href="/org/repo/blob/main/docs/build.md">Build</a>
+    <a href="/org/repo/blob/main/docs/logo.png">Logo</a>
+    </body></html>"""
+    picked = pick_links(html, "https://github.com/org/repo/tree/main/docs",
+                        take="all", group="Docs", match=r"/blob/main/docs/.*\.md$")
+    assert picked == [("Docs", "https://github.com/org/repo/blob/main/docs/build.md")]
+
+
+def test_make_list_new_prepends_new_links_and_stops_at_first_unchanged_page(tmp_path: Path,
+                                                                            monkeypatch):
+    from sitepdf.listmaker import make_list
+    monkeypatch.chdir(tmp_path)
+    recipe = write_recipe(tmp_path, f"""
+[[source]]
+page = "{BLOG}community?p={{n}}"
+pages = [0, 2]
+take = "all"
+group = "Blog"
+include_page = false
+match = "/blog/[^/?]+/[^/?]+$"
+""")
+    with pytest.raises(ValueError, match="no list yet"):
+        make_list(recipe, fetch=fake_fetch({}), new_only=True)
+
+    # initial list has p0 and p1
+    p0_old = LISTING
+    p1_old = LISTING.replace("first-post", "third-post").replace("second-post", "fourth-post")
+    p2_old = LISTING.replace("first-post", "fifth-post").replace("second-post", "sixth-post")
+    make_list(recipe, fetch=fake_fetch({
+        BLOG + "community?p=0": p0_old,
+        BLOG + "community?p=1": p1_old,
+        BLOG + "community?p=2": p2_old,
+    }))
+
+    # now one new post appears on p0 (keeping bob/second-post), p1 has no new posts, p2 must not be fetched
+    p0_new = LISTING.replace("first-post", "brand-new")
+    fetched, closed = [], []
+
+    def tracking_fetch(urls):
+        class Gen:
+            def __init__(self):
+                self._it = iter(urls)
+            def __iter__(self):
+                return self
+            def __next__(self):
+                u = next(self._it)
+                fetched.append(u)
+                pages = {BLOG + "community?p=0": p0_new,
+                         BLOG + "community?p=1": p1_old,
+                         BLOG + "community?p=2": p2_old}
+                return u, u, pages[u]
+            def close(self):
+                closed.append(True)
+        return Gen()
+
+    report = make_list(recipe, fetch=tracking_fetch, new_only=True)
+    assert report.added == 1
+    assert report.written == 7
+    assert fetched == [BLOG + "community?p=0", BLOG + "community?p=1"]
+    assert closed == [True]
+    nodes = list_outline(tmp_path / "cs.txt")
+    assert nodes[0].children[0].url == BLOG + "ann/brand-new"
+    assert nodes[0].children[1].url == BLOG + "ann/first-post"
+    text = (tmp_path / "cs.txt").read_text(encoding="utf-8")
+    assert "# 1 new pages added by make-list --new on " in text
+
+    # running --new again when nothing is new leaves the file untouched
+    before = text
+    fetched.clear()
+    report2 = make_list(recipe, fetch=tracking_fetch, new_only=True)
+    assert report2.added == 0 and report2.written == 7
+    assert fetched == [BLOG + "community?p=0"]
+    assert (tmp_path / "cs.txt").read_text(encoding="utf-8") == before
